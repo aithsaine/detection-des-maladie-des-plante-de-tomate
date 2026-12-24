@@ -1,0 +1,6 @@
+tensorflow
+paho-mqtt>=2.0
+numpy
+pillow
+streamlit
+pandas

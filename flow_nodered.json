@@ -1,0 +1,622 @@
+[
+ {
+  "id": "tab1",
+  "type": "tab",
+  "label": "Ferme"
+ },
+ {
+  "id": "broker1",
+  "type": "mqtt-broker",
+  "name": "Mosquitto",
+  "broker": "localhost",
+  "port": "1883",
+  "protocolVersion": "4",
+  "autoConnect": true,
+  "cleansession": true,
+  "keepalive": "60"
+ },
+ {
+  "id": "in1",
+  "type": "mqtt in",
+  "z": "tab1",
+  "name": "Données Fog",
+  "topic": "ferme/fog",
+  "qos": "1",
+  "datatype": "json",
+  "broker": "broker1",
+  "inputs": 0,
+  "x": 140,
+  "y": 100,
+  "wires": [
+   [
+    "fn1"
+   ]
+  ]
+ },
+ {
+  "id": "base1",
+  "type": "ui-base",
+  "name": "Ferme",
+  "path": "/dashboard"
+ },
+ {
+  "id": "theme1",
+  "type": "ui-theme",
+  "name": "Ferme verte",
+  "colors": {
+   "surface": "#1b5e20",
+   "primary": "#2e7d32",
+   "bgPage": "#eef3ee",
+   "groupBg": "#ffffff",
+   "groupOutline": "#c8e6c9"
+  },
+  "sizes": {
+   "pagePadding": "16px",
+   "groupGap": "16px",
+   "groupBorderRadius": "14px",
+   "widgetGap": "12px"
+  }
+ },
+ {
+  "id": "page1",
+  "type": "ui-page",
+  "name": "Ferme intelligente",
+  "ui": "base1",
+  "path": "/ferme",
+  "icon": "sprout",
+  "theme": "theme1",
+  "layout": "grid",
+  "order": 1
+ },
+ {
+  "id": "g1",
+  "type": "ui-group",
+  "name": "Vue globale",
+  "page": "page1",
+  "width": "12",
+  "height": "1",
+  "order": 1,
+  "showTitle": true
+ },
+ {
+  "id": "g2",
+  "type": "ui-group",
+  "name": "Zones en direct (Edge)",
+  "page": "page1",
+  "width": "12",
+  "height": "1",
+  "order": 2,
+  "showTitle": true
+ },
+ {
+  "id": "g3",
+  "type": "ui-group",
+  "name": "Taux de maladie par zone",
+  "page": "page1",
+  "width": "12",
+  "height": "1",
+  "order": 3,
+  "showTitle": true
+ },
+ {
+  "id": "g4",
+  "type": "ui-group",
+  "name": "Saines et malades",
+  "page": "page1",
+  "width": "6",
+  "height": "1",
+  "order": 4,
+  "showTitle": true
+ },
+ {
+  "id": "g5",
+  "type": "ui-group",
+  "name": "Maladies détectées",
+  "page": "page1",
+  "width": "6",
+  "height": "1",
+  "order": 5,
+  "showTitle": true
+ },
+ {
+  "id": "g6",
+  "type": "ui-group",
+  "name": "Latence Edge (ms)",
+  "page": "page1",
+  "width": "12",
+  "height": "1",
+  "order": 6,
+  "showTitle": true
+ },
+ {
+  "id": "g7",
+  "type": "ui-group",
+  "name": "Derniers résultats",
+  "page": "page1",
+  "width": "12",
+  "height": "1",
+  "order": 7,
+  "showTitle": true
+ },
+ {
+  "id": "kpi",
+  "type": "ui-template",
+  "z": "tab1",
+  "x": 680,
+  "y": 60,
+  "wires": [
+   []
+  ],
+  "name": "Indicateurs",
+  "group": "g1",
+  "order": 1,
+  "width": 12,
+  "height": 2,
+  "format": "<template>\n  <div class=\"kpis\">\n    <div class=\"kpi\"><span>Images analysées</span><b>{{ msg?.payload?.images ?? 0 }}</b></div>\n    <div class=\"kpi\"><span>Plantes malades</span><b>{{ msg?.payload?.malades ?? 0 }} %</b></div>\n    <div class=\"kpi\"><span>Précision</span><b>{{ msg?.payload?.precision ?? 0 }} %</b></div>\n    <div class=\"kpi\"><span>Latence moyenne</span><b>{{ msg?.payload?.latence ?? 0 }} ms</b></div>\n    <div class=\"kpi\" :class=\"{rouge: msg?.payload?.alertes}\"><span>Zones en alerte</span><b>{{ msg?.payload?.alertes ?? 0 }}</b></div>\n  </div>\n</template>\n<style>\n.kpis{display:flex;flex-wrap:wrap;gap:12px}\n.kpi{flex:1;min-width:140px;padding:14px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#1b5e20,#43a047)}\n.kpi b{display:block;font-size:28px}\n.kpi.rouge{background:linear-gradient(135deg,#8e0000,#e53935)}\n</style>",
+  "storeOutMessages": true,
+  "passthru": false,
+  "templateScope": "local"
+ },
+ {
+  "id": "cards",
+  "type": "ui-template",
+  "z": "tab1",
+  "x": 680,
+  "y": 120,
+  "wires": [
+   []
+  ],
+  "name": "Cartes zones",
+  "group": "g2",
+  "order": 1,
+  "width": 12,
+  "height": 6,
+  "format": "<template>\n  <div class=\"zones\">\n    <div v-for=\"z in msg?.payload || []\" :key=\"z.nom\" class=\"zone\" :class=\"{alerte: z.alerte}\">\n      <h3>{{ z.nom }} <span>{{ z.alerte ? 'ALERTE' : 'Normal' }}</span></h3>\n      <template v-if=\"z.dernier\">\n        <img :src=\"'data:image/jpeg;base64,' + z.dernier.img\">\n        <p :style=\"{color: z.dernier.malade ? '#ef6c00' : '#2e7d32'}\"><b>{{ z.dernier.classe }}</b></p>\n        <p>{{ z.dernier.conf }} % à {{ z.dernier.heure }}</p>\n      </template>\n      <p v-else>En attente de l'Edge...</p>\n    </div>\n  </div>\n</template>\n<style>\n.zones{display:flex;flex-wrap:wrap;gap:12px}\n.zone{flex:1;min-width:200px;text-align:center;padding:12px;border-radius:14px;border:3px solid #43a047}\n.zone img{width:150px;height:150px;border-radius:10px}\n.zone h3 span{font-size:12px;padding:2px 8px;border-radius:8px;color:#fff;background:#43a047}\n.zone.alerte{border-color:#e53935;animation:clignote 1s infinite alternate}\n.zone.alerte h3 span{background:#e53935}\n@keyframes clignote{to{box-shadow:0 0 16px #e53935}}\n</style>",
+  "storeOutMessages": true,
+  "passthru": false,
+  "templateScope": "local"
+ },
+ {
+  "id": "gauge1",
+  "type": "ui-gauge",
+  "z": "tab1",
+  "x": 680,
+  "y": 180,
+  "wires": [
+   []
+  ],
+  "name": "Jauge Zone 1",
+  "group": "g3",
+  "order": 1,
+  "value": "payload",
+  "valueType": "msg",
+  "width": 4,
+  "height": 4,
+  "gtype": "gauge-34",
+  "gstyle": "rounded",
+  "title": "Zone 1",
+  "units": "% malades",
+  "prefix": "",
+  "suffix": "%",
+  "min": 0,
+  "max": 100,
+  "sizeThickness": 16,
+  "sizeGap": 4,
+  "sizeKeyThickness": 8,
+  "styleRounded": true,
+  "styleGlow": false,
+  "alwaysShowTitle": true,
+  "floatingTitlePosition": "top-left",
+  "segments": [
+   {
+    "from": "0",
+    "color": "#43a047"
+   },
+   {
+    "from": "30",
+    "color": "#fb8c00"
+   },
+   {
+    "from": "60",
+    "color": "#e53935"
+   }
+  ]
+ },
+ {
+  "id": "gauge2",
+  "type": "ui-gauge",
+  "z": "tab1",
+  "x": 680,
+  "y": 240,
+  "wires": [
+   []
+  ],
+  "name": "Jauge Zone 2",
+  "group": "g3",
+  "order": 2,
+  "value": "payload",
+  "valueType": "msg",
+  "width": 4,
+  "height": 4,
+  "gtype": "gauge-34",
+  "gstyle": "rounded",
+  "title": "Zone 2",
+  "units": "% malades",
+  "prefix": "",
+  "suffix": "%",
+  "min": 0,
+  "max": 100,
+  "sizeThickness": 16,
+  "sizeGap": 4,
+  "sizeKeyThickness": 8,
+  "styleRounded": true,
+  "styleGlow": false,
+  "alwaysShowTitle": true,
+  "floatingTitlePosition": "top-left",
+  "segments": [
+   {
+    "from": "0",
+    "color": "#43a047"
+   },
+   {
+    "from": "30",
+    "color": "#fb8c00"
+   },
+   {
+    "from": "60",
+    "color": "#e53935"
+   }
+  ]
+ },
+ {
+  "id": "gauge3",
+  "type": "ui-gauge",
+  "z": "tab1",
+  "x": 680,
+  "y": 300,
+  "wires": [
+   []
+  ],
+  "name": "Jauge Zone 3",
+  "group": "g3",
+  "order": 3,
+  "value": "payload",
+  "valueType": "msg",
+  "width": 4,
+  "height": 4,
+  "gtype": "gauge-34",
+  "gstyle": "rounded",
+  "title": "Zone 3",
+  "units": "% malades",
+  "prefix": "",
+  "suffix": "%",
+  "min": 0,
+  "max": 100,
+  "sizeThickness": 16,
+  "sizeGap": 4,
+  "sizeKeyThickness": 8,
+  "styleRounded": true,
+  "styleGlow": false,
+  "alwaysShowTitle": true,
+  "floatingTitlePosition": "top-left",
+  "segments": [
+   {
+    "from": "0",
+    "color": "#43a047"
+   },
+   {
+    "from": "30",
+    "color": "#fb8c00"
+   },
+   {
+    "from": "60",
+    "color": "#e53935"
+   }
+  ]
+ },
+ {
+  "id": "bars",
+  "type": "ui-chart",
+  "z": "tab1",
+  "x": 680,
+  "y": 360,
+  "wires": [
+   []
+  ],
+  "name": "Images par zone",
+  "group": "g4",
+  "label": "Images par zone",
+  "order": 1,
+  "chartType": "bar",
+  "category": "serie",
+  "categoryType": "property",
+  "xAxisLabel": "",
+  "xAxisProperty": "x",
+  "xAxisPropertyType": "property",
+  "xAxisType": "category",
+  "xAxisFormat": "",
+  "xAxisFormatType": "auto",
+  "xmin": "",
+  "xmax": "",
+  "yAxisLabel": "",
+  "yAxisProperty": "y",
+  "yAxisPropertyType": "property",
+  "ymin": "0",
+  "ymax": "",
+  "action": "replace",
+  "stackSeries": true,
+  "pointShape": "circle",
+  "pointRadius": 4,
+  "showLegend": true,
+  "removeOlder": 1,
+  "removeOlderUnit": "3600",
+  "removeOlderPoints": "",
+  "colors": [
+   "#43a047",
+   "#e53935",
+   "#9467bd",
+   "#c5b0d5",
+   "#ff9896",
+   "#d62728",
+   "#a347e1",
+   "#2ca02c",
+   "#ff7f0e"
+  ],
+  "textColor": [
+   "#666666"
+  ],
+  "textColorDefault": true,
+  "gridColor": [
+   "#e5e5e5"
+  ],
+  "gridColorDefault": true,
+  "width": 6,
+  "height": 6,
+  "interpolation": "linear",
+  "bins": 10
+ },
+ {
+  "id": "dis",
+  "type": "ui-chart",
+  "z": "tab1",
+  "x": 680,
+  "y": 420,
+  "wires": [
+   []
+  ],
+  "name": "Nombre par maladie",
+  "group": "g5",
+  "label": "Nombre par maladie",
+  "order": 1,
+  "chartType": "bar",
+  "category": "serie",
+  "categoryType": "property",
+  "xAxisLabel": "",
+  "xAxisProperty": "x",
+  "xAxisPropertyType": "property",
+  "xAxisType": "category",
+  "xAxisFormat": "",
+  "xAxisFormatType": "auto",
+  "xmin": "",
+  "xmax": "",
+  "yAxisLabel": "",
+  "yAxisProperty": "y",
+  "yAxisPropertyType": "property",
+  "ymin": "0",
+  "ymax": "",
+  "action": "replace",
+  "stackSeries": false,
+  "pointShape": "circle",
+  "pointRadius": 4,
+  "showLegend": false,
+  "removeOlder": 1,
+  "removeOlderUnit": "3600",
+  "removeOlderPoints": "",
+  "colors": [
+   "#fb8c00",
+   "#e53935",
+   "#9467bd",
+   "#c5b0d5",
+   "#ff9896",
+   "#d62728",
+   "#a347e1",
+   "#2ca02c",
+   "#ff7f0e"
+  ],
+  "textColor": [
+   "#666666"
+  ],
+  "textColorDefault": true,
+  "gridColor": [
+   "#e5e5e5"
+  ],
+  "gridColorDefault": true,
+  "width": 6,
+  "height": 6,
+  "interpolation": "linear",
+  "bins": 10
+ },
+ {
+  "id": "lat",
+  "type": "ui-chart",
+  "z": "tab1",
+  "x": 680,
+  "y": 480,
+  "wires": [
+   []
+  ],
+  "name": "Latence",
+  "group": "g6",
+  "label": "Latence",
+  "order": 1,
+  "chartType": "line",
+  "category": "topic",
+  "categoryType": "msg",
+  "xAxisLabel": "",
+  "xAxisProperty": "",
+  "xAxisPropertyType": "timestamp",
+  "xAxisType": "time",
+  "xAxisFormat": "",
+  "xAxisFormatType": "auto",
+  "xmin": "",
+  "xmax": "",
+  "yAxisLabel": "",
+  "yAxisProperty": "payload",
+  "yAxisPropertyType": "msg",
+  "ymin": "0",
+  "ymax": "",
+  "action": "append",
+  "stackSeries": false,
+  "pointShape": "circle",
+  "pointRadius": 4,
+  "showLegend": true,
+  "removeOlder": 2,
+  "removeOlderUnit": "60",
+  "removeOlderPoints": "",
+  "colors": [
+   "#1e88e5",
+   "#43a047",
+   "#8e24aa",
+   "#9467bd",
+   "#c5b0d5",
+   "#ff9896",
+   "#d62728",
+   "#a347e1",
+   "#2ca02c"
+  ],
+  "textColor": [
+   "#666666"
+  ],
+  "textColorDefault": true,
+  "gridColor": [
+   "#e5e5e5"
+  ],
+  "gridColorDefault": true,
+  "width": 12,
+  "height": 5,
+  "interpolation": "linear",
+  "bins": 10
+ },
+ {
+  "id": "table",
+  "type": "ui-table",
+  "z": "tab1",
+  "x": 680,
+  "y": 540,
+  "wires": [
+   []
+  ],
+  "name": "Tableau",
+  "group": "g7",
+  "order": 1,
+  "label": "",
+  "width": 12,
+  "height": 7,
+  "maxrows": 10,
+  "passthru": false,
+  "autocols": true,
+  "showSearch": false,
+  "deselect": true,
+  "selectionType": "none",
+  "columns": [],
+  "mobileBreakpoint": "sm",
+  "mobileBreakpointType": "defaults",
+  "action": "replace"
+ },
+ {
+  "id": "notif",
+  "type": "ui-notification",
+  "z": "tab1",
+  "x": 680,
+  "y": 600,
+  "wires": [
+   []
+  ],
+  "name": "Alerte",
+  "ui": "base1",
+  "position": "top right",
+  "colorDefault": false,
+  "color": "#e53935",
+  "displayTime": "4",
+  "showCountdown": true,
+  "outputs": 1,
+  "allowDismiss": true,
+  "dismissText": "Fermer",
+  "allowConfirm": false,
+  "confirmText": "OK",
+  "raw": false,
+  "className": ""
+ },
+ {
+  "id": "btn",
+  "type": "ui-button",
+  "z": "tab1",
+  "x": 140,
+  "y": 200,
+  "wires": [
+   [
+    "fn1"
+   ]
+  ],
+  "name": "Reset",
+  "group": "g1",
+  "order": 2,
+  "label": "Réinitialiser",
+  "width": 12,
+  "height": 1,
+  "color": "#ffffff",
+  "bgcolor": "#2e7d32",
+  "icon": "refresh",
+  "iconPosition": "left",
+  "payload": "reset",
+  "payloadType": "str",
+  "topic": "reset",
+  "topicType": "str",
+  "emulateClick": false,
+  "enableClick": true,
+  "className": "",
+  "tooltip": ""
+ },
+ {
+  "id": "fn1",
+  "type": "function",
+  "z": "tab1",
+  "x": 390,
+  "y": 120,
+  "wires": [
+   [
+    "kpi"
+   ],
+   [
+    "cards"
+   ],
+   [
+    "gauge1"
+   ],
+   [
+    "gauge2"
+   ],
+   [
+    "gauge3"
+   ],
+   [
+    "bars"
+   ],
+   [
+    "dis"
+   ],
+   [
+    "lat"
+   ],
+   [
+    "table"
+   ],
+   [
+    "notif"
+   ]
+  ],
+  "name": "Statistiques",
+  "func": "const vide = () => ({images:0, malades:0, ok:0, lat:0, alerte:0, maladies:{}, dernier:null});\nif (msg.topic === \"reset\") { context.set(\"zones\", null); context.set(\"flux\", []); }\nconst zones = context.get(\"zones\") || {\"Zone 1\":vide(), \"Zone 2\":vide(), \"Zone 3\":vide()};\nlet flux = context.get(\"flux\") || [];\nlet notif = null, courbe = null;\nconst d = msg.payload;\nif (msg.topic !== \"reset\") {\n    const z = zones[d.zone];\n    if (!z) return null;\n    const nom = d.classe.replace(\"Tomato___\", \"\").replaceAll(\"_\", \" \");\n    const malade = !d.classe.toLowerCase().includes(\"healthy\");\n    const heure = new Date().toLocaleTimeString(\"fr-FR\");\n    z.images++; z.lat += d.latence_ms;\n    if (d.classe === d.reel) z.ok++;\n    if (malade) { z.malades++; z.maladies[nom] = (z.maladies[nom] || 0) + 1; }\n    if (d.alerte && !z.alerte) notif = {payload: \"ALERTE \" + d.zone + \" : \" + nom};\n    z.alerte = d.alerte;\n    z.dernier = {img:d.miniature, classe:nom, conf:Math.round(100*d.confiance), heure, malade};\n    flux = [{Heure:heure, Zone:d.zone, \"Résultat\":nom, \"Confiance (%)\":z.dernier.conf, \"Latence (ms)\":d.latence_ms}, ...flux].slice(0, 10);\n    courbe = {topic: d.zone, payload: d.latence_ms};\n}\ncontext.set(\"zones\", zones); context.set(\"flux\", flux);\nconst liste = Object.entries(zones);\nconst pct = (a, b) => b ? Math.round(100 * a / b) : 0;\nconst cartes = liste.map(([nom, z]) => ({nom, ...z, pct:pct(z.malades, z.images)}));\nconst somme = k => liste.reduce((s, [, z]) => s + z[k], 0);\nconst kpi = {images:somme(\"images\"), malades:pct(somme(\"malades\"), somme(\"images\")),\n             precision:pct(somme(\"ok\"), somme(\"images\")),\n             latence:somme(\"images\") ? Math.round(somme(\"lat\") / somme(\"images\")) : 0,\n             alertes:somme(\"alerte\")};\nconst barres = liste.flatMap(([nom, z]) => [{x:nom, y:z.images - z.malades, serie:\"Saines\"}, {x:nom, y:z.malades, serie:\"Malades\"}]);\nconst total = {};\nfor (const [, z] of liste) for (const [m, n] of Object.entries(z.maladies)) total[m] = (total[m] || 0) + n;\nconst maladies = Object.entries(total).map(([x, y]) => ({x, y, serie:\"Détections\"}));\nif (msg.topic === \"reset\") courbe = {payload: []};\nreturn [{payload:kpi}, {payload:cartes}, {payload:cartes[0].pct}, {payload:cartes[1].pct}, {payload:cartes[2].pct},\n        {payload:barres}, {payload:maladies}, courbe, {payload:flux}, notif];",
+  "outputs": 10
+ }
+]
